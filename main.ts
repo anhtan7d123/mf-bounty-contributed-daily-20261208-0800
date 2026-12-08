@@ -1,25 +1,15 @@
-// A working entry of a money-contributed bounty on make.fun (Node 22, standard library only): it copies BOUNTY.json from
-// the repository root to /output/BOUNTY.json, where the gate reads it. That is all the program has to do. The entry is
-// the bounties themselves: you launch one or several bounties of your own on make.fun, each with an entry fee,
-// BOUNTY.json names every one of them, and the house reads the money their counted entrants paid to enter them in
-// make.fun's own database. Nothing this program writes about the bounties is scored.
-//
-// The BOUNTY.json this starter ships holds a placeholder address, so the gate refuses it as it stands (valid 0).
-// Replace it with your bounties' addresses before you submit.
-//
-// Outside the grader's container, MAKEFUN_BOT_DIR and MAKEFUN_OUTPUT_DIR stand in for /bot and /output:
-//   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-import { copyFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-
-const BOT_DIR = process.env.MAKEFUN_BOT_DIR ?? '/bot';
-const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-
-mkdirSync(OUTPUT_DIR, { recursive: true });
-try {
-  copyFileSync(join(BOT_DIR, 'BOUNTY.json'), join(OUTPUT_DIR, 'BOUNTY.json'));
-} catch (err) {
-  console.error(`BOUNTY.json could not be copied from ${BOT_DIR}: ${(err as Error).message}`);
-  process.exit(1);
+const source = resolve(process.env.MAKEFUN_BOT_DIR ?? '/bot', 'BOUNTY.json');
+const destination = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
+const contents = readFileSync(source, 'utf8');
+const manifest = JSON.parse(contents);
+if (!Array.isArray(manifest.bounties) || manifest.bounties.length === 0) {
+  throw new Error('The bounty list must not be empty');
 }
+if (manifest.bounties.some((url: unknown) => typeof url !== 'string' || !url.startsWith('https://make.fun/bounty/'))) {
+  throw new Error('Each bounty must have a make.fun bounty URL');
+}
+mkdirSync(destination, { recursive: true });
+writeFileSync(resolve(destination, 'BOUNTY.json'), contents);
